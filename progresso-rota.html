@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Progresso da Rota</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #13131a;
+    --border: #1e1e2e;
+    --accent: #7fff6e;
+    --accent2: #ffea6e;
+    --text: #e8e8f0;
+    --muted: #555570;
+    --danger: #ff6e6e;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Syne', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 24px 16px 56px;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    top: -40%; left: -20%;
+    width: 70%; height: 70%;
+    background: radial-gradient(ellipse, rgba(127,255,110,0.06) 0%, transparent 70%);
+    pointer-events: none; z-index: 0;
+  }
+  .container { width: 100%; max-width: 480px; position: relative; z-index: 1; }
+
+  header { text-align: center; margin-bottom: 32px; padding-top: 8px; }
+  .logo-dot {
+    display: inline-block; width: 10px; height: 10px;
+    background: var(--accent); border-radius: 50%; margin-bottom: 12px;
+    animation: pulse 2s ease-in-out infinite;
+  }
+  @keyframes pulse {
+    0%,100% { box-shadow: 0 0 0 0 rgba(127,255,110,0.5); }
+    50%      { box-shadow: 0 0 0 10px rgba(127,255,110,0); }
+  }
+  h1 { font-size: 1.6rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+  h1 span { color: var(--accent); }
+  .subtitle { font-family: 'Space Mono', monospace; font-size: 0.7rem; color: var(--muted); margin-top: 6px; letter-spacing: 0.08em; text-transform: uppercase; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 14px; }
+  .card-label { font-family: 'Space Mono', monospace; font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 12px; display: flex; align-items: center; gap: 6px; }
+  .card-label::before { content: ''; display: inline-block; width: 6px; height: 6px; background: var(--accent); border-radius: 50%; }
+
+  .waypoint-list { display: flex; flex-direction: column; gap: 0; margin-bottom: 12px; }
+  .waypoint-item {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 10px 12px;
+    animation: fadeIn 0.2s ease;
+    margin-bottom: 4px;
+  }
+  @keyframes fadeIn { from { opacity:0; transform: translateY(-4px); } to { opacity:1; transform: none; } }
+  .waypoint-icon { font-size: 1rem; flex-shrink: 0; }
+  .waypoint-name { flex: 1; font-size: 0.85rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .waypoint-remove { background: none; border: none; color: var(--muted); cursor: pointer; font-size: 0.85rem; padding: 2px 6px; border-radius: 4px; transition: color 0.2s; }
+  .waypoint-remove:hover { color: var(--danger); }
+  .waypoint-connector { text-align: left; padding-left: 18px; margin: -2px 0 2px; }
+  .waypoint-connector-line { display: inline-block; width: 2px; height: 10px; background: var(--border); border-radius: 2px; }
+
+  .add-row { display: flex; gap: 8px; }
+  .input-wrap { position: relative; flex: 1; }
+  .input-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 0.9rem; pointer-events: none; }
+  input[type="text"] {
+    width: 100%; background: var(--bg); border: 1px solid var(--border);
+    border-radius: 10px; padding: 11px 12px 11px 36px;
+    color: var(--text); font-family: 'Syne', sans-serif; font-size: 0.87rem;
+    outline: none; transition: border-color 0.2s;
+  }
+  input[type="text"]:focus { border-color: var(--accent); }
+  input[type="text"]::placeholder { color: var(--muted); font-size: 0.82rem; }
+
+  .btn-add {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 0 16px;
+    color: var(--accent); font-size: 1.4rem; cursor: pointer;
+    transition: all 0.2s; flex-shrink: 0; line-height: 1;
+  }
+  .btn-add:hover { border-color: var(--accent); background: rgba(127,255,110,0.08); }
+  .btn-add:disabled { opacity: 0.3; cursor: not-allowed; }
+
+  .add-hint { font-family: 'Space Mono', monospace; font-size: 0.62rem; color: var(--muted); margin-top: 8px; text-align: center; }
+
+  .btn {
+    width: 100%; padding: 14px; border: none; border-radius: 12px;
+    font-family: 'Syne', sans-serif; font-size: 0.95rem; font-weight: 700;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 0.02em;
+  }
+  .btn-primary { background: var(--accent); color: #0a0a0f; }
+  .btn-primary:hover:not(:disabled) { background: #9dffae; transform: translateY(-1px); }
+  .btn-primary:disabled { opacity: 0.35; cursor: not-allowed; }
+  .btn-secondary { background: transparent; border: 1px solid var(--border); color: var(--muted); margin-top: 8px; }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+
+  .status-msg { font-family: 'Space Mono', monospace; font-size: 0.72rem; color: var(--muted); text-align: center; padding: 10px; min-height: 36px; display: flex; align-items: center; justify-content: center; gap: 6px; }
+  .status-msg.error { color: var(--danger); }
+  .spinner { width: 14px; height: 14px; border: 2px solid var(--border); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; display: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* ── PROGRESS ── */
+  #progress-section { display: none; }
+
+  .gps-indicator { display: flex; align-items: center; gap: 6px; font-family: 'Space Mono', monospace; font-size: 0.62rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 16px; }
+  .gps-dot { width: 8px; height: 8px; background: var(--muted); border-radius: 50%; transition: background 0.3s; }
+  .gps-dot.active { background: var(--accent); box-shadow: 0 0 6px var(--accent); animation: pulse 1.5s ease-in-out infinite; }
+
+  .percent-display { text-align: center; margin: 8px 0 16px; }
+  .percent-number { font-size: 5rem; font-weight: 800; line-height: 1; letter-spacing: -0.04em; color: var(--accent); transition: all 0.5s ease; }
+  .percent-symbol { font-size: 2rem; color: var(--muted); vertical-align: super; }
+  .percent-label { font-family: 'Space Mono', monospace; font-size: 0.65rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.12em; margin-top: 4px; }
+
+  /* Barra segmentada */
+  .seg-bar { display: flex; gap: 3px; height: 12px; margin-bottom: 6px; }
+  .seg { border-radius: 999px; background: var(--bg); border: 1px solid var(--border); overflow: hidden; position: relative; transition: background 0.4s; min-width: 4px; }
+  .seg.done { background: var(--accent); border-color: var(--accent); }
+  .seg.partial { border-color: var(--accent2); }
+  .seg-fill { height: 100%; background: linear-gradient(90deg, var(--accent), #b8ffae); border-radius: 999px; transition: width 0.8s ease; }
+  .seg-labels { display: flex; justify-content: space-between; margin-bottom: 20px; }
+  .seg-label { font-family: 'Space Mono', monospace; font-size: 0.55rem; color: var(--muted); flex: 1; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 1px; }
+  .seg-label:first-child { text-align: left; }
+  .seg-label:last-child { text-align: right; }
+
+  /* Checkpoint tracker */
+  .checkpoint-track { display: flex; flex-direction: column; margin: 4px 0 16px; }
+  .cp-row { display: flex; align-items: flex-start; gap: 10px; }
+  .cp-left { display: flex; flex-direction: column; align-items: center; width: 22px; flex-shrink: 0; }
+  .cp-circle {
+    width: 22px; height: 22px; border-radius: 50%;
+    border: 2px solid var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.6rem; font-weight: 700; color: var(--muted);
+    transition: all 0.4s; flex-shrink: 0;
+  }
+  .cp-circle.done { background: var(--accent); border-color: var(--accent); color: #0a0a0f; }
+  .cp-circle.current { border-color: var(--accent2); color: var(--accent2); box-shadow: 0 0 8px rgba(255,234,110,0.4); }
+  .cp-vline { width: 2px; flex: 1; min-height: 18px; background: var(--border); margin: 2px 0; transition: background 0.4s; }
+  .cp-vline.done { background: var(--accent); }
+  .cp-info { flex: 1; padding: 2px 0 16px; }
+  .cp-name { font-size: 0.85rem; color: var(--muted); transition: color 0.4s; line-height: 1.3; }
+  .cp-name.done { color: var(--text); }
+  .cp-name.current { color: var(--accent2); font-weight: 700; }
+  .cp-sub { font-family: 'Space Mono', monospace; font-size: 0.58rem; color: var(--muted); margin-top: 2px; }
+  .cp-badge { font-family: 'Space Mono', monospace; font-size: 0.56rem; padding: 2px 7px; border-radius: 999px; flex-shrink: 0; margin-top: 3px; }
+  .cp-badge.done    { background: rgba(127,255,110,0.15); color: var(--accent); }
+  .cp-badge.current { background: rgba(255,234,110,0.15); color: var(--accent2); }
+  .cp-badge.ahead   { background: var(--border); color: var(--muted); }
+
+  .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .stat-value { font-size: 1.3rem; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
+  .stat-unit { font-size: 0.75rem; color: var(--muted); margin-left: 2px; }
+  .stat-label { font-family: 'Space Mono', monospace; font-size: 0.58rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.08em; margin-top: 2px; }
+
+  .share-box { background: rgba(127,255,110,0.06); border: 1px solid rgba(127,255,110,0.2); border-radius: 12px; padding: 14px 16px; margin-top: 4px; }
+  .share-text { font-family: 'Space Mono', monospace; font-size: 0.78rem; color: var(--accent); line-height: 1.5; word-break: break-word; }
+  .copy-btn { margin-top: 10px; width: 100%; padding: 10px; border: 1px solid rgba(127,255,110,0.3); border-radius: 8px; background: transparent; color: var(--accent); font-family: 'Space Mono', monospace; font-size: 0.72rem; cursor: pointer; transition: all 0.2s; letter-spacing: 0.06em; text-transform: uppercase; }
+  .copy-btn:hover { background: rgba(127,255,110,0.1); }
+  .copy-btn.copied { color: var(--accent2); border-color: rgba(255,234,110,0.3); }
+
+  .arrived-badge { text-align: center; padding: 14px; background: rgba(127,255,110,0.08); border: 1px solid rgba(127,255,110,0.3); border-radius: 12px; margin-bottom: 12px; }
+  .arrived-badge .emoji { font-size: 1.8rem; display: block; margin-bottom: 4px; }
+  .arrived-badge .text { font-weight: 700; color: var(--accent); }
+  .arrived-badge .sub  { font-family: 'Space Mono', monospace; font-size: 0.62rem; color: var(--muted); margin-top: 3px; }
+
+  .hidden { display: none !important; }
+  footer { text-align: center; font-family: 'Space Mono', monospace; font-size: 0.6rem; color: var(--muted); margin-top: 24px; letter-spacing: 0.06em; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo-dot"></div>
+    <h1>Progresso<br>da <span>Rota</span></h1>
+    <p class="subtitle">📍 checkpoints · gps em tempo real</p>
+  </header>
+
+  <!-- ── SETUP ── -->
+  <div id="setup-section">
+    <div class="card">
+      <div class="card-label">Pontos da rota (em ordem)</div>
+      <div class="waypoint-list" id="waypoint-list"></div>
+      <div class="add-row">
+        <div class="input-wrap">
+          <span class="input-icon">📍</span>
+          <input type="text" id="new-waypoint"
+            placeholder="Ex: Terminal Joana Bezerra, Recife"
+            onkeydown="if(event.key==='Enter') addWaypoint()" />
+        </div>
+        <button class="btn-add" id="btn-add" onclick="addWaypoint()">＋</button>
+      </div>
+      <div class="add-hint" id="add-hint">Adicione pelo menos 2 pontos (saída + destino)</div>
+    </div>
+
+    <div class="status-msg" id="setup-status">
+      <div class="spinner" id="setup-spinner"></div>
+      <span id="setup-status-text">Adicione os pontos da sua rota em ordem</span>
+    </div>
+
+    <button class="btn btn-primary" id="start-btn" onclick="startTracking()" disabled>
+      🚀 Iniciar rastreamento
+    </button>
+  </div>
+
+  <!-- ── PROGRESS ── -->
+  <div id="progress-section">
+    <div class="card">
+      <div class="gps-indicator">
+        <div class="gps-dot" id="gps-dot"></div>
+        <span id="gps-status-text">Aguardando GPS...</span>
+      </div>
+
+      <div id="arrived-badge" class="arrived-badge hidden">
+        <span class="emoji">🎉</span>
+        <div class="text">Chegou!</div>
+        <div class="sub">Você está no destino</div>
+      </div>
+
+      <div class="percent-display">
+        <span class="percent-number" id="percent-number">0</span><span class="percent-symbol">%</span>
+        <div class="percent-label">do caminho percorrido</div>
+      </div>
+
+      <div class="seg-bar"    id="seg-bar"></div>
+      <div class="seg-labels" id="seg-labels"></div>
+
+      <div class="checkpoint-track" id="checkpoint-track"></div>
+
+      <div class="stats-grid">
+        <div class="stat-box">
+          <div class="stat-value" id="stat-percorrido">—<span class="stat-unit">km</span></div>
+          <div class="stat-label">Percorrido</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-value" id="stat-restante">—<span class="stat-unit">km</span></div>
+          <div class="stat-label">Restante</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-value" id="stat-total">—<span class="stat-unit">km</span></div>
+          <div class="stat-label">Total</div>
+        </div>
+        <div class="stat-box">
+          <div class="stat-value" id="stat-trecho">—</div>
+          <div class="stat-label">Trecho atual</div>
+        </div>
+      </div>
+
+      <div class="share-box">
+        <div class="share-text" id="share-text">📍 Calculando posição...</div>
+        <button class="copy-btn" id="copy-btn" onclick="copyShare()">📋 Copiar pra mandar pros amigos</button>
+      </div>
+    </div>
+
+    <button class="btn btn-secondary" onclick="resetApp()">← Mudar rota</button>
+  </div>
+
+  <footer>atualiza automaticamente · use no celular com GPS</footer>
+</div>
+
+<script>
+// ── ESTADO ────────────────────────────────────────────────────────────────
+let rawWaypoints = [];  // [{name}]
+let waypoints    = [];  // [{name, coords, dist, cumDist}] — após geocode
+let totalDist    = 0;
+let watchId      = null;
+
+// ── GEOCODING ─────────────────────────────────────────────────────────────
+async function geocode(address) {
+  const url = `https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(address)}&limit=1`;
+  const res  = await fetch(url, { headers: { 'Accept-Language': 'pt-BR' } });
+  const data = await res.json();
+  if (!data || !data.length) throw new Error('Não achei: "' + address + '"');
+  return { lat: parseFloat(data[0].lat), lng: parseFloat(data[0].lon) };
+}
+
+// ── HAVERSINE ─────────────────────────────────────────────────────────────
+function haversine(a, b) {
+  const R = 6371, dLat = (b.lat-a.lat)*Math.PI/180, dLng = (b.lng-a.lng)*Math.PI/180;
+  const s = Math.sin(dLat/2)**2 + Math.cos(a.lat*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.sin(dLng/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(s), Math.sqrt(1-s));
+}
+
+// ── PROJEÇÃO ──────────────────────────────────────────────────────────────
+function projectT(A, B, P) {
+  const adLat=B.lat-A.lat, adLng=B.lng-A.lng;
+  const apLat=P.lat-A.lat, apLng=P.lng-A.lng;
+  const d = adLat**2+adLng**2;
+  return d===0 ? 0 : Math.max(0, Math.min(1,(apLat*adLat+apLng*adLng)/d));
+}
+
+// ── ÍCONE POR POSIÇÃO ─────────────────────────────────────────────────────
+function iconFor(i) {
+  if (i === 0) return '🏠';
+  if (i === rawWaypoints.length-1) return '🎓';
+  return '📍';
+}
+
+// ── RENDER SETUP LIST ─────────────────────────────────────────────────────
+function renderList() {
+  const list = document.getElementById('waypoint-list');
+  list.innerHTML = '';
+  rawWaypoints.forEach((wp, i) => {
+    if (i > 0) {
+      const conn = document.createElement('div');
+      conn.className = 'waypoint-connector';
+      conn.innerHTML = '<div class="waypoint-connector-line"></div>';
+      list.appendChild(conn);
+    }
+    const item = document.createElement('div');
+    item.className = 'waypoint-item';
+    item.innerHTML = `
+      <span class="waypoint-icon">${iconFor(i)}</span>
+      <span class="waypoint-name">${wp.name}</span>
+      <button class="waypoint-remove" onclick="removeWp(${i})">✕</button>
+    `;
+    list.appendChild(item);
+  });
+
+  const n = rawWaypoints.length;
+  document.getElementById('add-hint').textContent =
+    n === 0 ? 'Adicione pelo menos 2 pontos (saída + destino)' :
+    n === 1 ? 'Adicione o destino (e checkpoints entre eles)' :
+    `${n} pontos · ${n-2} checkpoint(s) intermediário(s)`;
+  document.getElementById('start-btn').disabled = n < 2;
+}
+
+function addWaypoint() {
+  const inp = document.getElementById('new-waypoint');
+  const val = inp.value.trim();
+  if (!val) return;
+  rawWaypoints.push({ name: val });
+  inp.value = '';
+  inp.focus();
+  renderList();
+}
+
+function removeWp(i) {
+  rawWaypoints.splice(i, 1);
+  renderList();
+}
+
+// ── INICIAR ───────────────────────────────────────────────────────────────
+async function startTracking() {
+  if (rawWaypoints.length < 2) return;
+  document.getElementById('start-btn').disabled = true;
+  document.getElementById('btn-add').disabled   = true;
+  setStatus('Geocodificando endereços...', '', true);
+
+  try {
+    const coords = [];
+    for (let i = 0; i < rawWaypoints.length; i++) {
+      setStatus(`Buscando ponto ${i+1}/${rawWaypoints.length}...`, '', true);
+      coords.push(await geocode(rawWaypoints[i].name));
+    }
+
+    waypoints = rawWaypoints.map((wp, i) => ({
+      name:    wp.name.split(',')[0],
+      coords:  coords[i],
+      dist:    i > 0 ? haversine(coords[i-1], coords[i]) : 0,
+      cumDist: 0
+    }));
+    let cum = 0;
+    waypoints.forEach(wp => { cum += wp.dist; wp.cumDist = cum; });
+    totalDist = waypoints[waypoints.length-1].cumDist;
+
+    buildProgressUI();
+    document.getElementById('setup-section').style.display    = 'none';
+    document.getElementById('progress-section').style.display = 'block';
+    document.getElementById('stat-total').innerHTML = `${totalDist.toFixed(1)}<span class="stat-unit">km</span>`;
+    startGPS();
+  } catch(e) {
+    setStatus(e.message, 'error');
+    document.getElementById('start-btn').disabled = false;
+    document.getElementById('btn-add').disabled   = false;
+  }
+}
+
+// ── BUILD PROGRESS UI ─────────────────────────────────────────────────────
+function buildProgressUI() {
+  const n = waypoints.length;
+
+  // Barra segmentada
+  const bar = document.getElementById('seg-bar');
+  const lbs = document.getElementById('seg-labels');
+  bar.innerHTML = ''; lbs.innerHTML = '';
+
+  for (let i = 0; i < n-1; i++) {
+    const frac = waypoints[i+1].dist / totalDist;
+    const seg  = document.createElement('div');
+    seg.className = 'seg'; seg.id = `seg-${i}`;
+    seg.style.flex = Math.max(frac, 0.04);
+    const fill = document.createElement('div');
+    fill.className = 'seg-fill'; fill.id = `seg-fill-${i}`; fill.style.width = '0%';
+    seg.appendChild(fill); bar.appendChild(seg);
+  }
+
+  waypoints.forEach(wp => {
+    const l = document.createElement('div');
+    l.className = 'seg-label'; l.textContent = wp.name; lbs.appendChild(l);
+  });
+
+  // Checkpoint track
+  const track = document.getElementById('checkpoint-track');
+  track.innerHTML = '';
+  waypoints.forEach((wp, i) => {
+    const row = document.createElement('div');
+    row.className = 'cp-row';
+
+    const left = document.createElement('div');
+    left.className = 'cp-left';
+
+    const circle = document.createElement('div');
+    circle.className = 'cp-circle'; circle.id = `cp-circle-${i}`;
+    circle.textContent = i === 0 ? '🏠' : i === n-1 ? '🎓' : i;
+    left.appendChild(circle);
+
+    if (i < n-1) {
+      const vl = document.createElement('div');
+      vl.className = 'cp-vline'; vl.id = `cp-vline-${i}`;
+      left.appendChild(vl);
+    }
+
+    const info = document.createElement('div');
+    info.className = 'cp-info';
+    const sub = i === 0 ? 'Ponto de saída' : `+${wp.dist.toFixed(1)} km · total ${wp.cumDist.toFixed(1)} km`;
+    info.innerHTML = `<div class="cp-name" id="cp-name-${i}">${wp.name}</div><div class="cp-sub">${sub}</div>`;
+
+    const badge = document.createElement('div');
+    badge.className = 'cp-badge ahead'; badge.id = `cp-badge-${i}`;
+    badge.textContent = i === 0 ? 'início' : 'em frente';
+
+    row.appendChild(left); row.appendChild(info); row.appendChild(badge);
+    track.appendChild(row);
+  });
+}
+
+// ── GPS ───────────────────────────────────────────────────────────────────
+function startGPS() {
+  if (!navigator.geolocation) { setGPS('GPS não suportado', false); return; }
+  setGPS('Obtendo localização...', false);
+  watchId = navigator.geolocation.watchPosition(
+    onPosition,
+    err => setGPS('Erro GPS: ' + err.message, false),
+    { enableHighAccuracy: true, maximumAge: 15000, timeout: 20000 }
+  );
+}
+
+function onPosition(pos) {
+  const cur = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+  const n   = waypoints.length;
+
+  // Encontra segmento mais próximo
+  let bestSeg=0, bestT=0, bestD=Infinity;
+  for (let i=0; i<n-1; i++) {
+    const A=waypoints[i].coords, B=waypoints[i+1].coords;
+    const t=projectT(A,B,cur);
+    const proj={ lat:A.lat+t*(B.lat-A.lat), lng:A.lng+t*(B.lng-A.lng) };
+    const d=haversine(cur,proj);
+    if (d<bestD) { bestD=d; bestSeg=i; bestT=t; }
+  }
+
+  const distPerc = waypoints[bestSeg].cumDist + bestT*waypoints[bestSeg+1].dist;
+  const pct      = Math.min(100, Math.round(distPerc/totalDist*100));
+  const distRest = Math.max(0, totalDist-distPerc);
+
+  // Barra segmentada
+  for (let i=0; i<n-1; i++) {
+    const s=waypoints[i].cumDist, e=waypoints[i+1].cumDist;
+    const segEl=document.getElementById(`seg-${i}`), fillEl=document.getElementById(`seg-fill-${i}`);
+    if (distPerc>=e) {
+      segEl.className='seg done'; fillEl.style.width='100%';
+    } else if (distPerc>s) {
+      segEl.className='seg partial';
+      fillEl.style.width = ((distPerc-s)/(e-s)*100).toFixed(1)+'%';
+    } else {
+      segEl.className='seg'; fillEl.style.width='0%';
+    }
+  }
+
+  // Checkpoints
+  for (let i=0; i<n; i++) {
+    const passed  = i===0 || distPerc >= waypoints[i].cumDist-0.05;
+    const isNext  = !passed && i===bestSeg+1;
+    const circle  = document.getElementById(`cp-circle-${i}`);
+    const badge   = document.getElementById(`cp-badge-${i}`);
+    const name    = document.getElementById(`cp-name-${i}`);
+    const vline   = document.getElementById(`cp-vline-${i}`);
+
+    if (passed) {
+      circle.className='cp-circle done'; name.className='cp-name done';
+      badge.className='cp-badge done'; badge.textContent= i===0?'saída':'✓ passou';
+      if (vline) vline.className='cp-vline done';
+    } else if (isNext) {
+      circle.className='cp-circle current'; name.className='cp-name current';
+      badge.className='cp-badge current'; badge.textContent='→ próximo';
+      if (vline) vline.className='cp-vline';
+    } else {
+      circle.className='cp-circle'; name.className='cp-name';
+      badge.className='cp-badge ahead'; badge.textContent='em frente';
+      if (vline) vline.className='cp-vline';
+    }
+  }
+
+  document.getElementById('percent-number').textContent     = pct;
+  document.getElementById('stat-percorrido').innerHTML      = `${distPerc.toFixed(1)}<span class="stat-unit">km</span>`;
+  document.getElementById('stat-restante').innerHTML        = `${distRest.toFixed(1)}<span class="stat-unit">km</span>`;
+  document.getElementById('stat-trecho').textContent        = `${bestSeg+1} / ${n-1}`;
+
+  setGPS(`GPS ativo · precisão ${Math.round(pos.coords.accuracy)}m`, true);
+  if (pct>=95) document.getElementById('arrived-badge').classList.remove('hidden');
+
+  // Share text
+  const nextIdx  = waypoints.findIndex((wp,i)=> i>0 && distPerc < wp.cumDist-0.05);
+  const nextName = nextIdx!==-1 ? waypoints[nextIdx].name : waypoints[n-1].name;
+  const emoji    = pct<25?'🚶':pct<50?'🛣️':pct<75?'🚍':pct<95?'🔥':'🎉';
+  document.getElementById('share-text').textContent =
+    `${emoji} Tô ${pct}% do caminho pra escola! Próxima parada: ${nextName} `+
+    `(${distPerc.toFixed(1)}km percorridos, faltam ${distRest.toFixed(1)}km)`;
+}
+
+// ── HELPERS ───────────────────────────────────────────────────────────────
+function setGPS(text, active) {
+  document.getElementById('gps-status-text').textContent = text;
+  document.getElementById('gps-dot').className = 'gps-dot'+(active?' active':'');
+}
+
+function setStatus(text, type, loading) {
+  document.getElementById('setup-status-text').textContent = text;
+  document.getElementById('setup-status').className = 'status-msg'+(type?' '+type:'');
+  document.getElementById('setup-spinner').style.display = loading?'block':'none';
+}
+
+function copyShare() {
+  navigator.clipboard.writeText(document.getElementById('share-text').textContent).then(()=>{
+    const btn=document.getElementById('copy-btn');
+    btn.textContent='✅ Copiado!'; btn.classList.add('copied');
+    setTimeout(()=>{ btn.textContent='📋 Copiar pra mandar pros amigos'; btn.classList.remove('copied'); },2000);
+  });
+}
+
+function resetApp() {
+  if (watchId) navigator.geolocation.clearWatch(watchId);
+  document.getElementById('progress-section').style.display = 'none';
+  document.getElementById('setup-section').style.display    = 'block';
+  document.getElementById('start-btn').disabled = rawWaypoints.length < 2;
+  document.getElementById('btn-add').disabled   = false;
+  document.getElementById('arrived-badge').classList.add('hidden');
+  document.getElementById('percent-number').textContent = '0';
+  setStatus('Adicione os pontos da sua rota em ordem','');
+}
+
+renderList();
+</script>
+</body>
+</html>
