@@ -238,6 +238,9 @@
       <button class="btn btn-primary" id="start-btn" onclick="startTracking()" disabled>
         🚀 Iniciar rastreamento
       </button>
+      <button class="btn btn-secondary" id="save-btn" onclick="saveCurrentRoute()" disabled style="margin-top:8px">
+        💾 Salvar rota
+      </button>
     </div>
 
     <!-- TAB: ROTAS SALVAS -->
@@ -407,6 +410,7 @@ function renderList() {
     n===1 ? 'Adicione o destino (e checkpoints entre eles)' :
     `${n} pontos · ${n-2} checkpoint(s)`;
   document.getElementById('start-btn').disabled = n < 2;
+  document.getElementById('save-btn').disabled  = n < 2;
 }
 
 function addWaypoint() {
